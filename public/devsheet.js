@@ -1,0 +1,9 @@
+// dev only: contact sheets. await sheet(ids?, {d, fov, y, cols})
+window.sheet = (views, { cols = 4, w = 350, h = 212 } = {}) => {
+  const G = window.G, T = G.cam.constructor; let cv = document.getElementById('sheet'); if (!cv) { cv = document.createElement('canvas'); cv.id = 'sheet'; cv.style.cssText = 'position:fixed;inset:0;z-index:999;width:100vw;height:100vh;background:#111'; document.body.append(cv); }
+  const pr = innerWidth * 1.0; cv.width = 1400; cv.height = 850; cv.style.display = 'block'; const x = cv.getContext('2d'); x.fillStyle = '#111'; x.fillRect(0, 0, 1400, 850); G.pause = true;
+  views.forEach((v, i) => { const c = G.cam; c.position.set(v.p[0], v.p[1], v.p[2]); c.up.set(0, 1, 0); c.lookAt(v.t[0], v.t[1], v.t[2]); c.fov = v.fov || 45; c.updateProjectionMatrix(); c.updateMatrixWorld(true); G.hand.visible = false; G.render(.016); const src = G.renderer.domElement, W = src.width, H = src.height, X = (i % cols) * w, Y = ((i / cols) | 0) * h; x.drawImage(src, 0, 0, W, H, X, Y, w, w * H / W); x.fillStyle = '#fff'; x.font = '600 13px sans-serif'; x.fillText(v.n || i, X + 6, Y + 15); });
+  G.hand.visible = true; return 'ok';
+};
+window.catView = (id, d = 1.25, fov = 42, eye = 1.4) => { const c = G.cats.find(c => c.id === id), h = c.hitSpheres()[0]; let a = c.yaw, best = null; for (const da of [0, .3, -.3, .6, -.6, .9, -.9, 1.3, -1.3]) for (const D of [d, d * .8, d * .6]) { const x = h.x + Math.sin(a + da) * D, z = h.z + Math.cos(a + da) * D; if (!G.blocked(x, z, .15)) { best = [x, eye, z]; break; } else if (!best && Math.abs(x) < 2.8 && Math.abs(z) < 2.3) best = best || null; if (best) break; } best = best || [h.x * .4, eye, h.z * .4]; return { n: id, p: best, t: [h.x, h.y - .03, h.z], fov }; };
+window.sheetOff = () => { document.getElementById('sheet').style.display = 'none'; G.pause = false; G.cam.fov = 66; G.cam.updateProjectionMatrix(); };

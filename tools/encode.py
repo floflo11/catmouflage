@@ -1,0 +1,12 @@
+# denoise + encode lightmaps: blender -b -P tools/encode.py -- lamp fire tree night
+import bpy,sys,os,json,numpy as np
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));out={}
+for g in sys.argv[sys.argv.index('--')+1:]:
+  a=np.load(f'{ROOT}/tools/lm_{g}.npy').astype(np.float32);n=a.shape[0]
+  bpy.ops.wm.read_factory_settings(use_empty=True);S=bpy.context.scene;S.render.engine='CYCLES';S.cycles.samples=1;S.cycles.use_denoising=True;S.cycles.denoiser='OPENIMAGEDENOISE';S.cycles.denoising_input_passes='RGB';S.cycles.pixel_filter_type='BOX';S.cycles.filter_width=.01
+  im=bpy.data.images.new('i',n,n,float_buffer=True);im.colorspace_settings.name='Non-Color';b=np.ones((n,n,4),np.float32);b[...,:3]=a;im.pixels.foreach_set(b.ravel());im.update()
+  bpy.ops.mesh.primitive_plane_add(size=1);o=bpy.context.object;m=bpy.data.materials.new('m');m.use_nodes=True;nt=m.node_tree;nt.nodes.clear();t=nt.nodes.new('ShaderNodeTexImage');t.image=im;t.interpolation='Closest';e=nt.nodes.new('ShaderNodeEmission');u=nt.nodes.new('ShaderNodeOutputMaterial');nt.links.new(t.outputs[0],e.inputs[0]);nt.links.new(e.outputs[0],u.inputs[0]);o.data.materials.append(m)
+  c=bpy.data.objects.new('c',bpy.data.cameras.new('c'));S.collection.objects.link(c);c.location=(0,0,1);c.data.type='ORTHO';c.data.ortho_scale=1;S.camera=c;S.render.resolution_x=S.render.resolution_y=n;S.view_settings.view_transform='Raw';S.render.image_settings.file_format='OPEN_EXR';S.render.image_settings.color_depth='32';S.render.filepath=f'{ROOT}/tools/_lm_{g}.exr';bpy.ops.render.render(write_still=True)
+  r=bpy.data.images.load(S.render.filepath);r.colorspace_settings.name='Non-Color';p=np.empty(n*n*4,np.float32);r.pixels.foreach_get(p);p=p.reshape(n,n,4)[...,:3];M=float(np.clip(np.percentile(p[p.max(2)>0],99.7),.05,12));q=np.sqrt(np.clip(p/M,0,1));sz=n
+  w=bpy.data.images.new('w',sz,sz);w.colorspace_settings.name='Non-Color';b[...,:3]=q;w.pixels.foreach_set(b.ravel());w.filepath_raw=f'{ROOT}/public/assets/lm_{g}.jpg';w.file_format='JPEG';w.save(quality=92);w.filepath_raw=w.filepath_raw.replace('.jpg','_s.jpg');w.scale(sz//2,sz//2);w.save(quality=90);w.filepath_raw=w.filepath_raw.replace('_s.jpg','.jpg');out[g]=round(M,4);print(g,'max',M,'mean',p.mean(),'raw/denoised diff',np.abs(p-a).mean(),os.path.getsize(w.filepath_raw));os.remove(S.render.filepath)
+f=f'{ROOT}/public/assets/lm.json';old=json.load(open(f)) if os.path.exists(f) else {};old.update(out);json.dump(old,open(f,'w'))

@@ -1,0 +1,15 @@
+<!DOCTYPE html><meta charset=utf8><style>body{margin:0;background:#222}</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/jsm/"}}</script>
+<script type=module>
+import * as THREE from 'three';import {loadCatAssets,Cat,BREEDS,POSES} from './cat.js';
+const q=new URLSearchParams(location.search);const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setPixelRatio(2);r.setSize(innerWidth,innerHeight);r.toneMapping=THREE.AgXToneMapping;document.body.append(r.domElement);
+await loadCatAssets();const sc=new THREE.Scene();sc.background=new THREE.Color('#6b5a4c');
+const sh=new THREE.SphericalHarmonics3();const add=(d,c)=>{const b=[0,0,0,0,0,0,0,0,0];THREE.SphericalHarmonics3.getBasisAt(d.normalize(),b);for(let i=0;i<9;i++)sh.coefficients[i].addScaledVector(c,b[i])};
+sh.coefficients[0].set(2,1.7,1.5);add(new THREE.Vector3(1,1.2,1),new THREE.Vector3(3,2.4,1.8));
+const names=(q.get('b')||Object.keys(BREEDS).join()).split(','),poses=(q.get('p')||'sit').split(',');const cats=[];
+const cols=+q.get('c')||Math.ceil(Math.sqrt(Math.max(names.length,poses.length)*1.8)),N=Math.max(names.length,poses.length);
+for(let i=0;i<N;i++){const c=new Cat(BREEDS[names[i%names.length]]);c.pose=poses[i%poses.length];c.group.position.set((i%cols-(cols-1)/2)*.42,-Math.floor(i/cols)*.46,0);c.group.rotation.y=(+q.get('r')||0.6);c.setSH(sh.coefficients);if(q.get('w'))c.walk=1,c.walkPhase=i/N;c.setShells(24);sc.add(c.group);cats.push(c)}
+for(const c of cats){const f=new THREE.Mesh(new THREE.PlaneGeometry(.4,.5).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:'#4b3c30'}));f.position.copy(c.group.position);sc.add(f)}
+const rows=Math.ceil(N/cols);const cam=new THREE.PerspectiveCamera(20,innerWidth/innerHeight,.01,50);const z=+q.get('z')||Math.max(rows*.5,cols*.44*innerHeight/innerWidth)/2/Math.tan(10*Math.PI/180);const cy=q.get('y')?+q.get('y'):-(rows-1)*.23+.16;cam.position.set(+q.get('x')||0,cy+z*.12,z);cam.lookAt(+q.get('x')||0,cy,0);
+let l=0;const loop=t=>{const dt=Math.min(.05,(t-l)/1000);l=t;for(const c of cats){if(q.get('w'))c.walkPhase+=0;c.update(dt);if(q.get('still'))c.U.uBlink.value=0}r.render(sc,cam);requestAnimationFrame(loop)};loop(0);window.ready=1;window.cats=cats;
+</script>
